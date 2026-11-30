@@ -1,1 +1,170 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice to Excel Assistant</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f9;color:#17243a;font-family:Arial,sans-serif}
+header{background:#102b50;color:white;padding:22px}
+header h1{margin:0;font-size:23px}
+header p{margin:7px 0 0;color:#c8d8ec}
+main{max-width:720px;margin:20px auto;padding:0 14px}
+.card{background:white;padding:18px;border-radius:14px;margin-bottom:16px;box-shadow:0 3px 14px #142b4512}
+h2{font-size:18px;margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:bold;margin:12px 0 5px}
+input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;background:white}
+textarea{min-height:85px}
+button{border:0;border-radius:9px;padding:13px 16px;font-size:15px;font-weight:bold;cursor:pointer;margin:5px 4px 5px 0}
+.primary{background:#1769d2;color:white}
+.secondary{background:#e5edf8;color:#17395f}
+.danger{background:#ffe7e7;color:#9b2020}
+.actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:14px}
+small{color:#65748a}
+#status{font-size:13px;color:#1769d2;margin-top:8px}
+.record{border-bottom:1px solid #e5eaf1;padding:12px 0}
+.record:last-child{border:0}
+</style>
+</head>
+<body>
+<header>
+<h1>🎙️ Voice-to-Excel Assistant</h1>
+<p>Bodyshop & Vehicle Records</p>
+</header>
+<main>
+<div class="card">
+<h2>Speak your vehicle details</h2>
+<p><small>Try saying: Job card 1025, registration TN 38 AB 1234, customer Ravi, vehicle Kia Sonet, advisor Vimal.</small></p>
+<button class="primary" onclick="startVoice()">🎙️ Start voice input</button>
+<div id="status">Ready</div>
+<p><small>If voice recording is unavailable, use your iPhone keyboard microphone to dictate into the fields.</small></p>
+</div>
+
+<div class="card">
+<h2>Vehicle record</h2>
+<form id="recordForm">
+<label>Date</label><input id="date" type="date">
+<label>Job Card / RO Number</label><input id="job" placeholder="Enter job card number">
+<label>Registration Number</label><input id="reg" placeholder="TN 00 AA 0000">
+<label>Customer Name</label><input id="customer" placeholder="Customer name">
+<label>Vehicle Model</label><input id="vehicle" placeholder="Vehicle model">
+<label>Advisor</label><input id="advisor" placeholder="Advisor name">
+<label>Job Status</label>
+<select id="statusField">
+<option>Vehicle Received</option>
+<option>Estimate Pending</option>
+<option>Work in Progress</option>
+<option>Waiting for Parts</option>
+<option>Ready for Delivery</option>
+<option>Delivered</option>
+</select>
+<label>Estimate Amount (₹)</label><input id="estimate" type="number" min="0" placeholder="0">
+<label>Invoice Amount (₹)</label><input id="invoice" type="number" min="0" placeholder="0">
+<label>Work Details / Notes</label><textarea id="notes" placeholder="Describe vehicle work and remarks"></textarea>
+<div class="actions">
+<button class="primary" type="submit">💾 Save Record</button>
+<button class="secondary" type="button" onclick="clearForm()">Clear Form</button>
+</div>
+</form>
+</div>
+
+<div class="card">
+<h2>Saved vehicle records</h2>
+<div id="records"></div>
+<div class="actions">
+<button class="primary" onclick="exportCSV()">⬇ Export Excel / CSV</button>
+<button class="danger" onclick="deleteAll()">Delete All Records</button>
+</div>
+<p><small>Records are currently saved in this browser on this device. Export regularly. Cross-device Google Sheets sync will be added separately.</small></p>
+</div>
+</main>
+<script>
+const fields=["date","job","reg","customer","vehicle","advisor","statusField","estimate","invoice","notes"];
+let records=JSON.parse(localStorage.getItem("vehicleRecords")||"[]");
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+
+function getForm(){
+ let obj={};
+ fields.forEach(id=>obj[id]=document.getElementById(id).value.trim());
+ return obj;
+}
+function clearForm(){
+ document.getElementById("recordForm").reset();
+ document.getElementById("date").value=new Date().toISOString().slice(0,10);
+}
+document.getElementById("recordForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ let r=getForm();
+ if(!r.job&&!r.reg&&!r.customer){alert("Enter at least a job card, registration or customer name.");return;}
+ records.unshift(r);
+ localStorage.setItem("vehicleRecords",JSON.stringify(records));
+ render();clearForm();
+ alert("Record saved on this device.");
+});
+function render(){
+ let el=document.getElementById("records");
+ if(!records.length){el.innerHTML="<small>No records saved yet.</small>";return;}
+ el.innerHTML=records.map((r,i)=>`<div class="record"><b>${escapeHTML(r.job||"No job card")} — ${escapeHTML(r.reg||"No registration")}</b><br>${escapeHTML(r.customer)} | ${escapeHTML(r.vehicle)}<br><small>${escapeHTML(r.statusField)} · ${escapeHTML(r.date)}</small><br><button class="secondary" onclick="loadRecord(${i})">Edit</button><button class="danger" onclick="removeRecord(${i})">Delete</button></div>`).join("");
+}
+function escapeHTML(s){
+ return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function loadRecord(i){
+ fields.forEach(id=>document.getElementById(id).value=records[i][id]||"");
+ records.splice(i,1);
+ localStorage.setItem("vehicleRecords",JSON.stringify(records));
+ render();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function removeRecord(i){
+ if(confirm("Delete this record?")){
+ records.splice(i,1);
+ localStorage.setItem("vehicleRecords",JSON.stringify(records));
+ render();
+ }
+}
+function deleteAll(){
+ if(confirm("Delete ALL saved records?")){
+ records=[];
+ localStorage.setItem("vehicleRecords","[]");
+ render();
+ }
+}
+function exportCSV(){
+ if(!records.length){alert("No records to export.");return;}
+ const headers=["Date","Job Card","Registration","Customer","Vehicle","Advisor","Status","Estimate","Invoice","Notes"];
+ const csv=[headers,...records.map(r=>fields.map(f=>r[f]||""))]
+ .map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download="Bodyshop_Vehicle_Records.csv";
+ a.click();URL.revokeObjectURL(url);
+}
+function startVoice(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){
+ document.getElementById("status").textContent="Browser voice recognition unavailable. Use keyboard dictation.";
+ alert("Please use your keyboard microphone to dictate into the fields.");
+ return;
+ }
+ const recognition=new Speech();
+ recognition.lang="en-IN";
+ recognition.interimResults=false;
+ recognition.onstart=()=>document.getElementById("status").textContent="Listening...";
+ recognition.onerror=e=>document.getElementById("status").textContent="Voice error: "+e.error;
+ recognition.onend=()=>document.getElementById("status").textContent="Voice input finished.";
+ recognition.onresult=e=>{
+ const spoken=e.results[0][0].transcript;
+ document.getElementById("notes").value+=(document.getElementById("notes").value?" ":"")+spoken;
+ document.getElementById("status").textContent="Captured: "+spoken;
+ };
+ recognition.start();
+}
+render();
+</script>
+</body>
+</html>
+
