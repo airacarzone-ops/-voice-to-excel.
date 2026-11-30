@@ -143,6 +143,8 @@ function exportCSV(){
  a.href=url;a.download="Bodyshop_Vehicle_Records.csv";
  a.click();URL.revokeObjectURL(url);
 }
+ function parseSpokenRecord(spoken) {
+ }
 function startVoice(){
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!Speech){
